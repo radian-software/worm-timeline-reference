@@ -1,0 +1,10 @@
+{
+  "name": "worm-timeline-reference",
+  "version": "0.1.0",
+  "author": "Radian LLC <contact+worm-timeline-reference@radian.codes>",
+  "license": "MIT",
+  "description": "Interactive timeline for Worm and Ward by Wildbow",
+  "dependencies": {
+    "worm-scraper": "^6.0.0"
+  }
+}

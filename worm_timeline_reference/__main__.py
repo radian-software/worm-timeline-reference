@@ -2,6 +2,7 @@ import argparse
 from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
+import string
 from typing import Tuple, cast
 import warnings
 import xml.etree.ElementTree as ET
@@ -18,12 +19,43 @@ class PossibleName:
     text: str
     context: Tuple[list[str], list[str]]
 
+    def at_sentence_beginning(self) -> bool:
+        return not self.context[0] or self.context[0][-1].endswith(".")
+
+
+@dataclass
+class WordAnalysis:
+    word: str
+    num_occurrences: int = 0
+    num_capitalized: int = 0
+    num_sentence_beginning: int = 0
+
+    def register(self, token: str, prev_token: str | None):
+        self.num_occurrences += 1
+        if token[0].isupper():
+            self.num_capitalized += 1
+        if not prev_token or prev_token[-1] == ".":
+            self.num_sentence_beginning += 1
+
 
 @dataclass
 class Chapter:
     number: int
     name: str
     soup: bs4.BeautifulSoup
+
+    def analyze_words(self) -> dict[str, WordAnalysis]:
+        analysis = {}
+        prev_token = None
+        for token in self.soup.text.split():
+            word = token.strip(string.punctuation + string.whitespace)
+            if not word:
+                continue
+            if word not in analysis:
+                analysis[word] = WordAnalysis(word)
+            analysis[word].register(token, prev_token)
+            prev_token = token
+        return analysis
 
     def possible_names(self) -> list[PossibleName]:
         names = []
@@ -73,7 +105,9 @@ for idx, chapter in enumerate(toc.findall("./ncx:navMap/ncx:navPoint", ns)):
     possible_names.extend(chapter.possible_names())
 
 print("Collating...")
-freqs = Counter(name.text for name in possible_names)
+freqs = Counter(
+    name.text for name in possible_names if not name.at_sentence_beginning()
+)
 
 for name, cnt in freqs.most_common(25):
     print(f"{cnt:7} {name}")

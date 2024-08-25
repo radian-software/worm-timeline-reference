@@ -1,7 +1,8 @@
 import argparse
-from collections import Counter
-from dataclasses import dataclass
+from collections import Counter, defaultdict
+from dataclasses import dataclass, field
 from pathlib import Path
+import re
 import string
 from typing import Tuple, cast
 import warnings
@@ -24,52 +25,70 @@ class PossibleName:
 
 
 @dataclass
-class WordAnalysis:
-    word: str
-    num_occurrences: int = 0
-    num_capitalized: int = 0
-    num_sentence_beginning: int = 0
-
-    def register(self, token: str, prev_token: str | None):
-        self.num_occurrences += 1
-        if token[0].isupper():
-            self.num_capitalized += 1
-        if not prev_token or prev_token[-1] == ".":
-            self.num_sentence_beginning += 1
-
-
-@dataclass
 class Chapter:
     number: int
     name: str
     soup: bs4.BeautifulSoup
 
-    def analyze_words(self) -> dict[str, WordAnalysis]:
-        analysis = {}
-        prev_token = None
-        for token in self.soup.text.split():
-            word = token.strip(string.punctuation + string.whitespace)
-            if not word:
-                continue
-            if word not in analysis:
-                analysis[word] = WordAnalysis(word)
-            analysis[word].register(token, prev_token)
-            prev_token = token
-        return analysis
 
-    def possible_names(self) -> list[PossibleName]:
-        names = []
-        tokens = soup.text.split()
-        for idx, word in enumerate(tokens):
-            if not word:
-                continue
-            if word[0].isupper():
-                names.append(
-                    PossibleName(
-                        word, (tokens[idx - 10 : idx], tokens[idx + 1 : idx + 11])
-                    )
-                )
-        return names
+@dataclass
+class WordAnalyzer:
+    num_occurrences: dict[str, int] = field(default_factory=lambda: defaultdict(int))
+    num_capitalized: dict[str, int] = field(default_factory=lambda: defaultdict(int))
+    num_sentence_beginning: dict[str, int] = field(
+        default_factory=lambda: defaultdict(int)
+    )
+    capitalizations: dict[str, Counter] = field(
+        default_factory=lambda: defaultdict(Counter)
+    )
+
+    last_token: str | None = None
+
+    def handle_chapter(self, chapter: Chapter):
+        self.handle_break()
+        for token in chapter.soup.text.split():
+            self.handle_token(token)
+
+    def handle_token(self, token: str):
+        word_raw = (
+            token.strip(string.punctuation + string.whitespace + "“”…‘’")
+            .removesuffix("’s")
+            .removesuffix("s")
+        )
+        word = word_raw.lower()
+        if not word:
+            return
+        self.num_occurrences[word] += 1
+        if word_raw[0].isupper():
+            self.num_capitalized[word] += 1
+            self.capitalizations[word].update({word_raw})
+        if self.last_token and self.last_token.endswith("."):
+            self.num_sentence_beginning[word] += 1
+
+    def handle_break(self):
+        self.last_token = None
+
+    def is_proper(self, word: str) -> bool:
+        if re.fullmatch(r"i|i’d|i’m|i’ll|i’ve|oh", word):
+            return False
+        # 90% of occurrences are capitalized, not counting the ones
+        # that appear to be at the start of a sentence.
+        return (self.num_capitalized[word] - self.num_sentence_beginning[word]) / (
+            self.num_occurrences[word] - self.num_sentence_beginning[word]
+        ) >= 0.9
+
+    def count_proper(self, word: str) -> int:
+        return self.num_capitalized[word]
+
+    def most_common_form(self, word: str) -> str:
+        return self.capitalizations[word].most_common(1)[0][0]
+
+    def get_proper(self) -> dict[str, int]:
+        all_proper = [word for word in self.num_occurrences if self.is_proper(word)]
+        all_proper.sort(key=self.count_proper, reverse=True)
+        return {
+            self.most_common_form(word): self.count_proper(word) for word in all_proper
+        }
 
 
 @dataclass
@@ -86,7 +105,7 @@ toc = ET.parse(epub / "toc.ncx")
 ns = {"ncx": "http://www.daisy.org/z3986/2005/ncx/"}
 
 chapters = []
-possible_names = []
+analysis = WordAnalyzer()
 for idx, chapter in enumerate(toc.findall("./ncx:navMap/ncx:navPoint", ns)):
     name = cast(
         str,
@@ -102,12 +121,14 @@ for idx, chapter in enumerate(toc.findall("./ncx:navMap/ncx:navPoint", ns)):
         soup = bs4.BeautifulSoup(f, "lxml")
     chapter = Chapter(idx, name, soup)
     chapters.append(chapter)
-    possible_names.extend(chapter.possible_names())
+    analysis.handle_chapter(chapter)
+
 
 print("Collating...")
-freqs = Counter(
-    name.text for name in possible_names if not name.at_sentence_beginning()
-)
+all_proper = analysis.get_proper()
 
-for name, cnt in freqs.most_common(25):
+for idx, (name, cnt) in enumerate(analysis.get_proper().items()):
     print(f"{cnt:7} {name}")
+    if idx % 30 == 0:
+        input()
+        print()

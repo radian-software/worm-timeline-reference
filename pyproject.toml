@@ -1,0 +1,15 @@
+[tool.poetry]
+name = "worm-timeline-reference"
+version = "0.1.0"
+description = "Interactive timeline for Worm and Ward by Wildbow"
+authors = ["Radian LLC <contact+worm-timeline-reference@radian.codes>"]
+readme = "README.md"
+
+[tool.poetry.dependencies]
+python = "^3.10"
+beautifulsoup4 = "^4.12.3"
+lxml = "^5.3.0"
+
+[build-system]
+requires = ["poetry-core"]
+build-backend = "poetry.core.masonry.api"

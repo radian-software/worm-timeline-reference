@@ -43,14 +43,16 @@ class WordAnalyzer:
     )
 
     last_token: str | None = None
+    prev_capitalized: list[str] = field(default_factory=list)
 
     def handle_chapter(self, chapter: Chapter):
         self.handle_break()
         for token in chapter.soup.text.split():
-            self.handle_token(token)
+            for subtoken in token.split("—"):
+                self.handle_token(subtoken)
 
     def handle_token(self, token: str):
-        word_raw = token.strip(string.punctuation + string.whitespace + "“”…‘’")
+        word_raw = token.strip(string.punctuation + string.whitespace + "“”…‘’—")
         word = word_raw.lower().removesuffix("’s").removesuffix("s")
         if not word:
             return
@@ -65,7 +67,10 @@ class WordAnalyzer:
         self.last_token = None
 
     def is_proper(self, word: str) -> bool:
-        if re.fullmatch(r"i|i’d|i’m|i’ll|i’ve|oh", word):
+        if re.fullmatch(
+            r"i|i’d|i’m|i’ll|i’ve|ah|aw|hm|mm|mmm|oh|gotcha|jeez|yes|nah|no|yep|nope|cpr|dvd|id|pr|tv|a\.i|monday|tuesday|wednesday|thursday|friday|saturday|sunday",
+            word,
+        ):
             return False
         # 90% of occurrences are capitalized, not counting the ones
         # that appear to be at the start of a sentence.

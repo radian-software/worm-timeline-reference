@@ -57,26 +57,33 @@ class WordAnalyzer:
         if not word:
             return
         self.num_occurrences[word] += 1
+        if not self.last_token:
+            self.num_sentence_beginning[word] += 1
         if word_raw[0].isupper():
             self.num_capitalized[word] += 1
             self.capitalizations[word].update({word_raw})
-        if self.last_token and self.last_token.endswith("."):
-            self.num_sentence_beginning[word] += 1
+        if re.search(r"\.[^a-z0-9]+$", token) and not word_raw[0].isupper():
+            self.last_token = None
+        else:
+            self.last_token = token
 
     def handle_break(self):
         self.last_token = None
 
     def is_proper(self, word: str) -> bool:
         if re.fullmatch(
-            r"i|i’d|i’m|i’ll|i’ve|ah|aw|hm|mm|mmm|oh|gotcha|jeez|yes|nah|no|yep|nope|cpr|dvd|id|pr|tv|a\.i|monday|tuesday|wednesday|thursday|friday|saturday|sunday",
+            r"i|i’d|i’m|i’ll|i’ve|cpr|dvd|id|pr|tv|a\.i|monday|tuesday|wednesday|thursday|friday|saturday|sunday",
             word,
         ):
             return False
         # 90% of occurrences are capitalized, not counting the ones
         # that appear to be at the start of a sentence.
-        return (self.num_capitalized[word] - self.num_sentence_beginning[word]) / (
-            self.num_occurrences[word] - self.num_sentence_beginning[word]
-        ) >= 0.9
+        try:
+            return (self.num_capitalized[word] - self.num_sentence_beginning[word]) / (
+                self.num_occurrences[word] - self.num_sentence_beginning[word]
+            ) >= 0.9
+        except ZeroDivisionError:
+            return False
 
     def count_proper(self, word: str) -> int:
         return self.num_capitalized[word]

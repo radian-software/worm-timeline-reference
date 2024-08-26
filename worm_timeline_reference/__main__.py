@@ -62,7 +62,9 @@ class WordAnalyzer:
         if word_raw[0].isupper():
             self.num_capitalized[word] += 1
             self.capitalizations[word].update({word_raw})
-        if re.search(r"\.[^a-z0-9]+$", token) and not word_raw[0].isupper():
+        if re.search(r"\.[^a-z0-9]*$", token) and (
+            "”" in token or word_raw[0].islower()
+        ):
             self.last_token = None
         else:
             self.last_token = token
@@ -71,10 +73,42 @@ class WordAnalyzer:
         self.last_token = None
 
     def is_proper(self, word: str) -> bool:
-        if re.fullmatch(
-            r"i|i’d|i’m|i’ll|i’ve|cpr|dvd|id|pr|tv|a\.i|monday|tuesday|wednesday|thursday|friday|saturday|sunday",
-            word,
-        ):
+        if word in {
+            # first person
+            "i",
+            "i’d",
+            "i’m",
+            "i’ll",
+            "i’ve",
+            # acronyms
+            "a.i",
+            "cpr",
+            "dvd",
+            "id",
+            "pr",
+            "tv",
+            # days
+            "monday",
+            "tuesday",
+            "wednesday",
+            "thursday",
+            "friday",
+            "saturday",
+            "sunday",
+            # months
+            "january",
+            "february",
+            "march",
+            "april",
+            "may",
+            "june",
+            "july",
+            "august",
+            "september",
+            "october",
+            "november",
+            "december",
+        }:
             return False
         # 90% of occurrences are capitalized, not counting the ones
         # that appear to be at the start of a sentence.

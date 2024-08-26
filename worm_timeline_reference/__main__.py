@@ -50,12 +50,8 @@ class WordAnalyzer:
             self.handle_token(token)
 
     def handle_token(self, token: str):
-        word_raw = (
-            token.strip(string.punctuation + string.whitespace + "“”…‘’")
-            .removesuffix("’s")
-            .removesuffix("s")
-        )
-        word = word_raw.lower()
+        word_raw = token.strip(string.punctuation + string.whitespace + "“”…‘’")
+        word = word_raw.lower().removesuffix("’s").removesuffix("s")
         if not word:
             return
         self.num_occurrences[word] += 1

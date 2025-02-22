@@ -15,6 +15,12 @@ from bs4.builder import XMLParsedAsHTMLWarning
 warnings.filterwarnings("ignore", category=XMLParsedAsHTMLWarning)
 
 
+# FIXME: next step is probably to handle punctuation more strictly to
+# reduce false positives. Read in runs of capitalized words, but treat
+# any punctuation as a break, unless it's a period after one of a
+# specific set of allowlisted abbreviations.
+
+
 @dataclass
 class PossibleName:
     text: str
@@ -43,7 +49,8 @@ class WordAnalyzer:
     )
 
     last_token: str | None = None
-    prev_capitalized: list[str] = field(default_factory=list)
+    cur_run_raw: list[str] = field(default_factory=list)
+    cur_run: list[str] = field(default_factory=list)
 
     def handle_chapter(self, chapter: Chapter):
         self.handle_break()
